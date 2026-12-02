@@ -146,9 +146,12 @@ Your personal settings, conversation history and downloaded models are preserved
 
 ## Project Status
 
-Version: 1.0.0 (stable)
+Version: 1.0.1 (stable)
 
-This is the first official stable release of TermuxAI.
+TermuxAI 1.0.1 is a maintenance release with UI improvements: a masked API-key
+display in Provider Settings, `/clear` support in chat, approximate context-usage
+display for offline models, and conversation previews with single-conversation
+deletion in Conversation History.
 
 ## Platform
 

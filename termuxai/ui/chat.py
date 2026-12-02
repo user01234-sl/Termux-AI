@@ -21,13 +21,24 @@ from termuxai.core.history import (
     add_message,
     get_conversations,
     get_conversation,
-    clear_history
+    clear_history,
+    delete_conversation
 )
 
 console = Console()
 
 
-def run_chat(provider, title, mode, settings):
+def _approx_tokens(messages):
+    """Rough token estimate (~4 characters per token) for context display."""
+    total = 0
+    for message in messages:
+        content = message.get("content") if isinstance(message, dict) else ""
+        if isinstance(content, str):
+            total += max(1, int(len(content.encode("utf-8")) / 4))
+    return total
+
+
+def run_chat(provider, title, mode, settings, context_size=None):
     messages = [
         {
             "role": "system",
@@ -59,10 +70,26 @@ def run_chat(provider, title, mode, settings):
             if user_input.lower() in ("/exit", "/quit"):
                 break
 
+            if user_input.lower() in ("/clear", "/reset"):
+                messages = [
+                    {
+                        "role": "system",
+                        "content": "You are a helpful AI assistant."
+                    }
+                ]
+                chat_id = None
+                console.print("[dim]Conversation context cleared.[/]")
+                continue
+
             messages.append({
                 "role": "user",
                 "content": user_input
             })
+
+            if context_size:
+                console.print(
+                    f"[dim]Context: ~{_approx_tokens(messages)} / {context_size} tokens[/]"
+                )
 
             console.print("\n[bold cyan]AI[/]")
 
@@ -199,7 +226,8 @@ def offline_chat(settings):
             provider,
             "Offline AI Chat",
             "offline",
-            settings
+            settings,
+            context_size=model_config["context_size"],
         )
 
     except (RuntimeError, OSError) as error:
@@ -244,15 +272,18 @@ def conversation_history(settings):
         table.add_column("Chat ID", style="green")
         table.add_column("Mode")
         table.add_column("Last Updated")
+        table.add_column("Last Message", style="dim")
 
         for index, item in enumerate(conversations, 1):
             updated = item["updated_at"][:19].replace("T", " ")
+            preview = (item.get("last_message") or "")[:60]
 
             table.add_row(
                 str(index),
                 str(item["id"]),
                 Text(safe_terminal_text(item["mode"]).capitalize()),
                 Text(safe_terminal_text(updated)),
+                Text(safe_terminal_text(preview)),
             )
 
         console.print(table)
@@ -286,6 +317,20 @@ def conversation_history(settings):
             continue
 
         selected = conversations[int(choice) - 1]
+
+        confirm_delete = Prompt.ask(
+            f"Delete conversation {selected['id']} permanently? (y/n)",
+            choices=["y", "n"],
+            default="n"
+        )
+        if confirm_delete == "y":
+            try:
+                delete_conversation(selected["id"])
+                console.print("[green]Conversation deleted.[/]")
+            except Exception:
+                console.print("[red]Could not delete the saved conversation.[/]")
+            Prompt.ask("Press Enter to continue", default="")
+            continue
 
         conversation, messages = get_conversation(selected["id"])
 

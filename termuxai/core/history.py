@@ -159,15 +159,25 @@ def get_conversations():
     with get_connection() as connection:
         rows = connection.execute(
             """
-            SELECT id, mode, created_at, updated_at
-            FROM conversations
-            ORDER BY updated_at DESC, id DESC
+            SELECT c.id, c.mode, c.created_at, c.updated_at,
+                   (
+                       SELECT m.content
+                       FROM messages m
+                       WHERE m.conversation_id = c.id
+                       ORDER BY m.id DESC
+                       LIMIT 1
+                   ) AS last_message
+            FROM conversations c
+            ORDER BY c.updated_at DESC, c.id DESC
             LIMIT ?
             """,
             (MAX_CONVERSATIONS,)
         ).fetchall()
 
-        return [dict(row) for row in rows]
+        return [
+            {**dict(row), "last_message": row["last_message"] or ""}
+            for row in rows
+        ]
 
 
 def get_conversation(chat_id):
@@ -208,3 +218,14 @@ def clear_history():
         # secure_delete overwrites deleted cells where SQLite supports it;
         # VACUUM rebuilds the database without the deleted conversation pages.
         connection.execute("VACUUM")
+
+
+def delete_conversation(chat_id):
+    """Delete a single saved conversation and its messages."""
+    init_db()
+    with get_connection() as connection:
+        connection.execute(
+            "DELETE FROM conversations WHERE id = ?",
+            (chat_id,)
+        )
+        connection.commit()

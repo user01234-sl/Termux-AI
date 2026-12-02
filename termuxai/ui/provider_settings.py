@@ -18,6 +18,15 @@ from termuxai.ui.safe_output import safe_terminal_text
 console = Console()
 
 
+def _masked_api_key(api_key):
+    """Return a display-safe masked representation of the API key."""
+    key = api_key.strip() if isinstance(api_key, str) else ""
+    if not key:
+        return "Not configured"
+    # Show only a bullet mask; never reveal key material.
+    return "•" * max(8, len(key))
+
+
 def test_connection(settings):
     api_key = get_api_key()
 
@@ -75,7 +84,7 @@ def provider_settings(settings, save_callback):
             f"2. Model: {safe_terminal_text(settings['api_model'] or 'Not set')}",
             markup=False, highlight=False,
         )
-        console.print(f"3. API key: {'Configured' if get_api_key() else 'Not configured'}")
+        console.print(f"3. API key: {safe_terminal_text(_masked_api_key(get_api_key()))}")
         console.print("4. Delete API key")
         console.print("5. Test connection")
         console.print("6. Back")

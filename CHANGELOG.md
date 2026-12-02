@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.1] - 2026-12-02
+
+UI improvements and packaging maintenance.
+
+- Show a masked API-key representation in Provider Settings instead of only "Configured".
+- Add `/clear` and `/reset` chat commands to reset the in-session conversation.
+- Show approximate context usage while chatting with an offline model.
+- Show a last-message preview in Conversation History.
+- Allow deleting a single saved conversation from Conversation History.
+- Move package metadata and the console-script entry point to `pyproject.toml`.
+
 ## [1.0.0] - 2026-11-23
 
 First official stable release.

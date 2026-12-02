@@ -1,3 +1,19 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "termuxai"
+version = "1.0.1"
+description = "An AI client for Termux"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+termuxai = "termuxai.app:run"
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["termuxai*"]
