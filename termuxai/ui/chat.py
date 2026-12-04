@@ -1,6 +1,8 @@
 from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Prompt
+from prompt_toolkit import PromptSession
+from prompt_toolkit.history import InMemoryHistory
 from rich.table import Table
 from rich.text import Text
 
@@ -59,11 +61,12 @@ def run_chat(provider, title, mode, settings, context_size=None):
         )
     )
 
+    # Keep prompt history for this chat session without writing user prompts to disk.
+    prompt_session = PromptSession(history=InMemoryHistory())
+
     while True:
         try:
-            user_input = Prompt.ask(
-                "\n[bold green]You[/]"
-            ).strip()
+            user_input = prompt_session.prompt("\nYou> ").strip()
 
             if not user_input:
                 continue
