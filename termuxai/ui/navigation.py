@@ -31,14 +31,13 @@ def select_option(title, text, options, default=None):
         style=_STYLE,
     ).run()
 
-def confirm_action(title, text, default=False):
+def confirm_action(title, text):
     """Show a keyboard-focusable Yes/No confirmation dialog."""
     return yes_no_dialog(
         title=title,
         text=text,
         yes_text="Yes",
         no_text="No",
-        default=default,
         style=_STYLE,
     ).run()
 
