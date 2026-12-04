@@ -75,8 +75,8 @@ termuxai
 TermuxAI supports both touch interaction and keyboard navigation in its interactive menus.
 
 - **Touch:** Tap menu items and on-screen controls to navigate and make selections.
-- **Keyboard:** Use the arrow keys to move through menu items, press **Space** to mark or select an item, then press **Enter** to confirm.
-- Press **Esc** to go back or cancel where supported.
+- **Menus:** Use **↑ / ↓** to move through options, press **Space** to mark an item, then press **Enter** to confirm. Press **Esc** to go back or cancel where supported.
+- **Chat input:** Use **← / →** to move the cursor while editing a prompt. Use **↑ / ↓** to recall earlier prompts entered during the current chat session.
 
 ## Online AI security
 
