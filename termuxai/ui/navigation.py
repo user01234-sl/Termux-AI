@@ -1,6 +1,6 @@
 """Keyboard-first navigation helpers for Termux."""
 
-from prompt_toolkit.shortcuts import radiolist_dialog, yes_no_dialog, message_dialog
+from prompt_toolkit.shortcuts import message_dialog, radiolist_dialog, yes_no_dialog
 from prompt_toolkit.styles import Style
 
 _STYLE = Style.from_dict({
@@ -18,13 +18,13 @@ _STYLE = Style.from_dict({
 })
 
 def select_option(title, text, options, default=None):
-    """Return the selected option value; Esc/Cancel returns None."""
+    """Return the selected value. Esc cancels and returns None."""
     if not options:
         return None
     return radiolist_dialog(
         title=title,
         text=text,
-        values=[(value, label) for value, label in options],
+        values=list(options),
         default=default if default is not None else options[0][0],
         ok_text="Select",
         cancel_text="Back",
@@ -32,18 +32,13 @@ def select_option(title, text, options, default=None):
     ).run()
 
 def confirm_action(title, text, default=False):
-    """Ask for confirmation using keyboard-focusable buttons."""
+    """Show a keyboard-focusable Yes/No confirmation dialog."""
     return yes_no_dialog(
         title=title,
         text=text,
         yes_text="Yes",
         no_text="No",
-        style=_STYLE,
-    ).run() if default else yes_no_dialog(
-        title=title,
-        text=text,
-        yes_text="Yes",
-        no_text="No",
+        default=default,
         style=_STYLE,
     ).run()
 
