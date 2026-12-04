@@ -15,6 +15,7 @@ from termuxai.providers.offline import (
 )
 from termuxai.security.secrets import get_api_key
 from termuxai.ui.safe_output import safe_terminal_text
+from termuxai.ui.navigation import select_option, confirm_action
 from termuxai.core.history import (
     init_db,
     create_conversation,
@@ -251,63 +252,63 @@ def conversation_history(settings):
 
     while True:
         console.clear()
-
         console.print(
             Panel(
                 "[bold cyan]Conversation History[/]\n"
-                "[dim]Saved conversations are read-only. You can also delete all saved history.[/]",
+                "[dim]Browse or delete saved conversations.[/]",
                 border_style="cyan"
             )
         )
 
         conversations = get_conversations()
-
         if not conversations:
             console.print("[yellow]No saved conversations yet.[/]")
             Prompt.ask("Press Enter to return", default="")
             return
 
         table = Table(show_header=True)
-        table.add_column("No.", style="cyan")
         table.add_column("Chat ID", style="green")
         table.add_column("Mode")
         table.add_column("Last Updated")
         table.add_column("Last Message", style="dim")
-
-        for index, item in enumerate(conversations, 1):
+        for item in conversations:
             updated = item["updated_at"][:19].replace("T", " ")
-            preview = (item.get("last_message") or "")[:60]
-
+            preview = (item.get("last_message") or "")[:50]
             table.add_row(
-                str(index),
                 str(item["id"]),
                 Text(safe_terminal_text(item["mode"]).capitalize()),
                 Text(safe_terminal_text(updated)),
                 Text(safe_terminal_text(preview)),
             )
-
         console.print(table)
-        console.print("\n[dim]Select a conversation to view its messages.[/]")
-        console.print("[dim]Enter D to delete all saved conversations, or 0 to return.[/]")
 
-        choices = [str(i) for i in range(len(conversations) + 1)] + ["d", "D"]
+        options = []
+        for item in conversations:
+            chat_id = str(item["id"])
+            preview = safe_terminal_text(item.get("last_message") or "Empty conversation")
+            preview = preview.replace("\\n", " ")[:34]
+            mode = safe_terminal_text(item["mode"]).capitalize()
+            options.append((f"view:{chat_id}", f"Open · {mode} · {preview}"))
+            options.append((f"delete:{chat_id}", f"Delete · {mode} · {chat_id}"))
+        options.extend([
+            ("delete_all", "Delete all saved conversations"),
+            ("back", "← Back"),
+        ])
 
-        choice = Prompt.ask(
-            "\n[cyan]Select a conversation[/]",
-            choices=choices,
-            default="0"
+        choice = select_option(
+            "Conversation History",
+            "Use ↑ / ↓ to choose an action, Enter to select, Esc to return.",
+            options,
+            default="back",
         )
-
-        if choice == "0":
+        if choice in (None, "back"):
             return
 
-        if choice.lower() == "d":
-            confirm = Prompt.ask(
-                "Delete ALL saved conversations permanently? (y/n)",
-                choices=["y", "n"],
-                default="n"
-            )
-            if confirm == "y":
+        if choice == "delete_all":
+            if confirm_action(
+                "Delete all history",
+                "Permanently delete every saved conversation?",
+            ):
                 try:
                     clear_history()
                     console.print("[green]Saved conversation history deleted.[/]")
@@ -316,59 +317,63 @@ def conversation_history(settings):
                 Prompt.ask("Press Enter to continue", default="")
             continue
 
-        selected = conversations[int(choice) - 1]
-
-        confirm_delete = Prompt.ask(
-            f"Delete conversation {selected['id']} permanently? (y/n)",
-            choices=["y", "n"],
-            default="n"
+        action, chat_id = choice.split(":", 1)
+        selected = next(
+            (item for item in conversations if str(item["id"]) == chat_id),
+            None,
         )
-        if confirm_delete == "y":
-            try:
-                delete_conversation(selected["id"])
-                console.print("[green]Conversation deleted.[/]")
-            except Exception:
-                console.print("[red]Could not delete the saved conversation.[/]")
-            Prompt.ask("Press Enter to continue", default="")
+        if selected is None:
+            continue
+
+        if action == "delete":
+            if confirm_action(
+                "Delete conversation",
+                f"Permanently delete conversation {chat_id}?",
+            ):
+                try:
+                    delete_conversation(selected["id"])
+                    console.print("[green]Conversation deleted.[/]")
+                except Exception:
+                    console.print("[red]Could not delete the saved conversation.[/]")
+                Prompt.ask("Press Enter to continue", default="")
             continue
 
         conversation, messages = get_conversation(selected["id"])
-
         if conversation is None:
             console.print("[red]Conversation not found.[/]")
             Prompt.ask("Press Enter to continue", default="")
             continue
 
         console.clear()
-
         console.print(
             Panel(
                 Text(
-                    f"Chat ID: {conversation['id']}\n"
+                    f"Chat ID: {conversation['id']}\\n"
                     f"Mode: {safe_terminal_text(conversation['mode']).capitalize()}"
                 ),
                 border_style="cyan",
             )
         )
-
         if not messages:
             console.print("[yellow]This conversation has no messages.[/]")
 
         for message in messages:
             role = message["role"]
-
-            if role == "user":
-                console.print("\n[bold green]You[/]")
-            else:
-                console.print("\n[bold cyan]AI[/]")
-
-            console.print(safe_terminal_text(message["content"]), markup=False, highlight=False)
-
+            console.print(
+                "\\n[bold green]You[/]" if role == "user"
+                else "\\n[bold cyan]AI[/]"
+            )
+            console.print(
+                safe_terminal_text(message["content"]),
+                markup=False,
+                highlight=False,
+            )
             if settings["show_timestamps"]:
+                timestamp = message["timestamp"][:19].replace("T", " ")
                 console.print(
-                    safe_terminal_text(message["timestamp"][:19].replace("T", " ")),
+                    safe_terminal_text(timestamp),
                     markup=False,
                     highlight=False,
                 )
 
-        Prompt.ask("\nPress Enter to return to history", default="")
+        Prompt.ask("\\nPress Enter to return to history", default="")
