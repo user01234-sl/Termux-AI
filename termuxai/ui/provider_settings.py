@@ -48,7 +48,7 @@ def provider_settings(settings, save_callback):
         key = safe_terminal_text(_masked_api_key(get_api_key()))
         choice = select_option(
             "Provider Settings",
-            f"Endpoint: {endpoint}\nModel: {model}\nAPI key: {key}\n\nUse ↑ / ↓ and Enter.",
+            f"Endpoint: {endpoint}\nModel: {model}\nAPI key: {key}\n\n↑ / ↓ move · Enter select · Esc back",
             [
                 ("endpoint", "Change API endpoint"),
                 ("model", "Change model name"),
