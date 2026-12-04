@@ -191,7 +191,7 @@ class OpenAICompatibleProvider:
                     headers=headers,
                     content=body,
                 ) as response:
-                    if response.status_code >= 400:
+                    if not response.is_success:
                         raise APIError(f"The API returned HTTP {response.status_code}.")
                     yield from self._iter_content(response)
 
