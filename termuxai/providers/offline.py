@@ -14,32 +14,37 @@ SERVER_LOG = Path.home() / ".config" / "termuxai" / "llama-server.log"
 STARTUP_TIMEOUT = 90
 
 
-def server_is_running(port=8080):
-    """Check whether a local llama.cpp server is responding."""
+def server_is_running(port=8080, model_path=None):
+    """Check whether the expected llama.cpp server is responding."""
     server_url = f"http://127.0.0.1:{port}"
 
     try:
-        health = httpx.get(
-            f"{server_url}/health",
-            timeout=2,
-        )
-
+        health = httpx.get(f"{server_url}/health", timeout=2)
         if health.status_code != 200:
             return False
 
-        models = httpx.get(
-            f"{server_url}/v1/models",
-            timeout=2,
-        )
-
-        if models.status_code != 200:
+        # /props is specific to llama.cpp; /v1/models alone can be served
+        # by any OpenAI-compatible API and is not enough to identify it.
+        props_response = httpx.get(f"{server_url}/props", timeout=2)
+        if props_response.status_code != 200:
             return False
 
-        payload = models.json()
+        props = props_response.json()
+        if not isinstance(props, dict):
+            return False
 
-        return isinstance(payload.get("data"), list)
+        running_model = props.get("model_path")
+        if not isinstance(running_model, str) or not running_model:
+            return False
 
-    except (httpx.RequestError, ValueError, AttributeError):
+        if model_path is not None:
+            expected_model = Path(model_path).resolve()
+            if Path(running_model).resolve() != expected_model:
+                return False
+
+        return True
+
+    except (httpx.RequestError, ValueError, AttributeError, TypeError, OSError):
         return False
 
 
@@ -119,8 +124,14 @@ def start_server(model_config=None):
     model_config = model_config or get_active_model_config()
 
     port = model_config["port"]
+    model_path = Path(model_config["path"])
 
-    if server_is_running(port):
+    if not model_path.is_file() or model_path.is_symlink():
+        raise RuntimeError(
+            f"Model file not found or not a regular managed file: {model_path}"
+        )
+
+    if server_is_running(port, model_path=model_path):
         return None
 
     llama_server = shutil.which("llama-server")
@@ -129,13 +140,6 @@ def start_server(model_config=None):
         raise RuntimeError(
             "llama-server was not found. "
             "Install it with: pkg install llama-cpp"
-        )
-
-    model_path = Path(model_config["path"])
-
-    if not model_path.is_file() or model_path.is_symlink():
-        raise RuntimeError(
-            f"Model file not found or not a regular managed file: {model_path}"
         )
 
     command = [
@@ -166,35 +170,32 @@ def start_server(model_config=None):
             start_new_session=True,
         )
 
-    start_time = time.monotonic()
-
-    while time.monotonic() - start_time < STARTUP_TIMEOUT:
-
-        if process.poll() is not None:
-            raise RuntimeError(
-                "llama-server stopped unexpectedly. "
-                f"Check the private diagnostic log: {SERVER_LOG}"
-            )
-
-        if server_is_running(port):
-            return process
-
-        time.sleep(1)
-
-    process.terminate()
-
     try:
-        process.wait(timeout=5)
+        start_time = time.monotonic()
 
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
+        while time.monotonic() - start_time < STARTUP_TIMEOUT:
+            if process.poll() is not None:
+                raise RuntimeError(
+                    "llama-server stopped unexpectedly. "
+                    f"Check the private diagnostic log: {SERVER_LOG}"
+                )
 
-    raise RuntimeError(
-        f"llama-server did not become ready within "
-        f"{STARTUP_TIMEOUT} seconds. "
-        f"Check {SERVER_LOG}"
-    )
+            if server_is_running(port, model_path=model_path):
+                return process
+
+            time.sleep(1)
+
+        raise RuntimeError(
+            f"llama-server did not become ready within "
+            f"{STARTUP_TIMEOUT} seconds. "
+            f"Check {SERVER_LOG}"
+        )
+
+    except BaseException:
+        # Ensure Ctrl+C and other interruptions do not leave a child server
+        # running after startup has been abandoned.
+        stop_server(process)
+        raise
 
 
 def stop_server(process):
