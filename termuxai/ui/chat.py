@@ -256,7 +256,7 @@ def conversation_history(settings):
             Panel(
                 "[bold cyan]Conversation History[/]\n"
                 "[dim]Browse or delete saved conversations.[/]",
-                border_style="cyan"
+                border_style="cyan",
             )
         )
 
@@ -273,7 +273,7 @@ def conversation_history(settings):
         table.add_column("Last Message", style="dim")
         for item in conversations:
             updated = item["updated_at"][:19].replace("T", " ")
-            preview = (item.get("last_message") or "")[:50]
+            preview = (item.get("last_message") or "").replace("\n", " ")[:50]
             table.add_row(
                 str(item["id"]),
                 Text(safe_terminal_text(item["mode"]).capitalize()),
@@ -285,8 +285,9 @@ def conversation_history(settings):
         options = []
         for item in conversations:
             chat_id = str(item["id"])
-            preview = safe_terminal_text(item.get("last_message") or "Empty conversation")
-            preview = preview.replace("\\n", " ")[:34]
+            preview = safe_terminal_text(
+                item.get("last_message") or "Empty conversation"
+            ).replace("\n", " ")[:34]
             mode = safe_terminal_text(item["mode"]).capitalize()
             options.append((f"view:{chat_id}", f"Open · {mode} · {preview}"))
             options.append((f"delete:{chat_id}", f"Delete · {mode} · {chat_id}"))
@@ -348,7 +349,7 @@ def conversation_history(settings):
         console.print(
             Panel(
                 Text(
-                    f"Chat ID: {conversation['id']}\\n"
+                    f"Chat ID: {conversation['id']}\n"
                     f"Mode: {safe_terminal_text(conversation['mode']).capitalize()}"
                 ),
                 border_style="cyan",
@@ -359,9 +360,9 @@ def conversation_history(settings):
 
         for message in messages:
             role = message["role"]
+            console.print()
             console.print(
-                "\\n[bold green]You[/]" if role == "user"
-                else "\\n[bold cyan]AI[/]"
+                "[bold green]You[/]" if role == "user" else "[bold cyan]AI[/]"
             )
             console.print(
                 safe_terminal_text(message["content"]),
@@ -376,4 +377,4 @@ def conversation_history(settings):
                     highlight=False,
                 )
 
-        Prompt.ask("\\nPress Enter to return to history", default="")
+        Prompt.ask("Press Enter to return to history", default="")
